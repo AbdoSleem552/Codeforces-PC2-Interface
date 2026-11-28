@@ -201,8 +201,12 @@ window.PC2.Main = (function () {
                 document.getElementById('select-file-btn').disabled = true;
             }
 
+            const targetTime = Date.now() + (State.countdownSeconds * 1000);
+
             function updateTime() {
-                if (State.countdownSeconds <= 0) {
+                let remaining = Math.max(0, Math.floor((targetTime - Date.now()) / 1000));
+                
+                if (remaining <= 0) {
                     timeLeftEl.textContent = State.isBeforeContest ? 'STARTED' : 'FINISHED';
                     UI.playSoundForEvent(State.isBeforeContest ? 'action_start' : 'action_finish');
                     
@@ -217,8 +221,8 @@ window.PC2.Main = (function () {
                     }
                     return;
                 }
-                State.countdownSeconds--;
-                let s = State.countdownSeconds;
+                
+                let s = remaining;
                 let d = Math.floor(s / 86400); s %= 86400;
                 let h = Math.floor(s / 3600); s %= 3600;
                 let m = Math.floor(s / 60); s %= 60;
@@ -313,10 +317,11 @@ window.PC2.Main = (function () {
     }
 
     function run() {
-        const enabled = document.documentElement.getAttribute('data-pc2-enabled');
-        if (enabled === 'false') {
+        if (document.documentElement?.getAttribute('data-pc2-enabled') !== 'true') {
             return;
         }
+
+
 
         window.addEventListener('beforeunload', e => { e.stopImmediatePropagation(); }, true);
         window.addEventListener('unload', e => { e.stopImmediatePropagation(); }, true);
@@ -359,11 +364,7 @@ window.PC2.Main = (function () {
         wireEvents();
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', run);
-    } else {
-        run();
-    }
+    window.PC2.runWhenEnabled(run);
 
     return { run };
 })();

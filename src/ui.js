@@ -237,6 +237,43 @@ window.PC2.UI = (function () {
         <div id="toast"></div>`;
   }
 
+  function buildScoreboard(data) {
+    document.body.className = 'scoreboard-page';
+    
+    let html = `
+      <div class="scoreboard-header">
+        <h1>Summary - ${data.title || 'Scoreboard'}</h1>
+      </div>
+      <table class="scoreboard-table">
+        <thead>
+          <tr>
+    `;
+    data.headers.forEach((h, i) => {
+      html += `<th>${h}</th>`;
+    });
+    html += `</tr></thead><tbody>`;
+
+    data.rows.forEach(row => {
+      html += `<tr>`;
+      row.forEach((cell, i) => {
+        if (typeof cell === 'string') {
+           const classText = (i === 1) ? 'text-left' : '';
+           html += `<td class="${classText}">${cell}</td>`;
+        } else {
+           html += `<td class="${cell.status}">${cell.text}`;
+           if (cell.time) {
+             html += `<span class="cell-time">${cell.time}</span>`;
+           }
+           html += `</td>`;
+        }
+      });
+      html += `</tr>`;
+    });
+
+    html += `</tbody></table>`;
+    document.body.innerHTML = html;
+  }
+
   function showToast(msg, ok) {
     const t = document.getElementById('toast');
     t.textContent = msg;
@@ -525,9 +562,15 @@ window.PC2.UI = (function () {
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
         let url = pick.url;
-        if (url && !url.startsWith('http') && !url.startsWith('data:')) {
-          const extUrl = document.documentElement.getAttribute('data-pc2-ext-url') || '';
-          url = extUrl + url.replace(/^\/+/, '');
+        if (url) {
+          if (url.startsWith('chrome-extension://')) {
+            const extUrl = document.documentElement.getAttribute('data-pc2-ext-url') || '';
+            const urlPath = url.split('/').slice(3).join('/');
+            url = extUrl + urlPath;
+          } else if (!url.startsWith('http') && !url.startsWith('data:')) {
+            const extUrl = document.documentElement.getAttribute('data-pc2-ext-url') || '';
+            url = extUrl + url.replace(/^\/+/, '');
+          }
         }
         
         if (!_audioCache[url]) {

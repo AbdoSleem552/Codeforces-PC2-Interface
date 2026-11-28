@@ -5,9 +5,14 @@ window.PC2.State = (function () {
     
     const contestRegex = /^\/(contest|gym)\/(\d+)(\/countdown)?\/?$/;
     const groupContestRegex = /^\/group\/([a-zA-Z0-9_-]+)\/contest\/(\d+)(\/countdown)?\/?$/;
+    
+    const standingsRegex = /^\/(contest|gym)\/(\d+)\/standings(\/.*)?$/;
+    const groupStandingsRegex = /^\/group\/([a-zA-Z0-9_-]+)\/contest\/(\d+)\/standings(\/.*)?$/;
+    
     const isContestPage = contestRegex.test(_path) || groupContestRegex.test(_path);
+    const isStandingsPage = standingsRegex.test(_path) || groupStandingsRegex.test(_path);
 
-    if (!isContestPage) return { isContestPage: false };
+    if (!isContestPage && !isStandingsPage) return { isContestPage: false, isStandingsPage: false };
 
     let contestPath = '';
     let contestId = '';
@@ -75,6 +80,7 @@ window.PC2.State = (function () {
 
     return {
         isContestPage,
+        isStandingsPage,
         contestId,
         contestPath,
         csrfToken,
@@ -89,3 +95,70 @@ window.PC2.State = (function () {
         isLoggedIn
     };
 })();
+
+/**
+ * Runs `runFn` once DOM is ready and `data-pc2-enabled` is resolved to `'true'`.
+ * Waiting for the attribute avoids racing with async `chrome.storage.local.get`
+ * in `inject-env.js` when the extension is disabled.
+ */
+window.PC2.runWhenEnabled = function (runFn) {
+    let settled = false;
+    let hasRendered = false;
+
+    function checkAndRun() {
+        if (settled || !document.documentElement) return false;
+        const enabled = document.documentElement.getAttribute('data-pc2-enabled');
+        if (enabled === null) return false;
+
+        settled = true;
+        if (enabled === 'true') {
+            hasRendered = true;
+            runFn();
+        }
+        return true;
+    }
+
+    function start() {
+        if (checkAndRun() || !document.documentElement) return;
+
+        const observer = new MutationObserver(() => {
+            if (checkAndRun()) {
+                observer.disconnect();
+            }
+        });
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-pc2-enabled']
+        });
+
+        // Re-check immediately after observing in case the attribute changed before observe()
+        if (checkAndRun()) {
+            observer.disconnect();
+        }
+    }
+
+    // If a transformed page is restored from BFCache after disabling, reload native Codeforces
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted || !hasRendered || !document.documentElement) return;
+        if (document.documentElement.getAttribute('data-pc2-enabled') === 'false') {
+            window.location.reload();
+            return;
+        }
+        const reloadObserver = new MutationObserver(() => {
+            reloadObserver.disconnect();
+            if (document.documentElement.getAttribute('data-pc2-enabled') === 'false') {
+                window.location.reload();
+            }
+        });
+        reloadObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-pc2-enabled']
+        });
+    });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else {
+        start();
+    }
+};

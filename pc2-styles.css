@@ -62,3 +62,81 @@ select:focus { outline: 1px solid #2b4478; }
 .pc2-table tr:nth-child(even) { background: #d8dce3; }
 .pc2-table tr:hover { background: #cde1f5; }
 .pc2-table tr.selected-row { background: #b0cbe8 !important; color: #000; }
+
+/* ── Scoreboard Styles ── */
+.scoreboard-page {
+  background: #ffffff;
+  color: #000000;
+  display: block;
+  min-height: 100vh;
+  padding: 20px 40px;
+  font-family: Arial, sans-serif;
+  overflow: auto;
+}
+
+.scoreboard-title-table {
+  width: 100%;
+  text-align: center;
+  font-family: sans-serif;
+  font-size: 20px;
+  margin-bottom: 25px;
+  font-weight: bold;
+}
+
+.scoreboard-legend-table {
+  margin: 0 auto 30px auto;
+  width: 100%;
+  max-width: 800px;
+  font-family: sans-serif;
+  font-size: 14px;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.scoreboard-legend-table td {
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+}
+
+.scoreboard-main-table {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  font-family: sans-serif;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+
+.scoreboard-main-table th {
+  padding: 10px 8px;
+  border-bottom: 2px solid #aaa;
+  background-color: #f8f9fa;
+}
+
+.scoreboard-main-table td {
+  padding: 8px 6px;
+  border: 1px solid #ddd;
+  text-align: center;
+}
+
+.scoreboard-main-table tbody tr:nth-child(even) {
+  background-color: #f5f5f5;
+}
+.scoreboard-main-table tbody tr:hover {
+  background-color: #e9ecef;
+}
+
+.scoreboard-page .No {
+  background-color: #ff9999 !important;
+}
+.scoreboard-page .Yes {
+  background-color: #99ff99 !important;
+}
+.scoreboard-page .Pending {
+  background-color: #9999ff !important;
+}
+.scoreboard-page .FirstYes {
+  background-color: #008800 !important;
+  color: white !important;
+}
+

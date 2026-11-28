@@ -38,7 +38,8 @@
         "src/api.js",
         "src/pdf-themes.js",
         "src/print.js",
-        "src/main.js"
+        "src/main.js",
+        "src/scoreboard.js"
       ],
       "world": "MAIN",
       "run_at": "document_idle"

@@ -339,7 +339,10 @@ function addSoundCard(sound, saveNow = true) {
     let url = card.querySelector('.sl-url').value.trim();
     if (!url) { showToast('Enter a URL first', true); return; }
     
-    if (!url.startsWith('http') && !url.startsWith('data:')) {
+    if (url.startsWith('chrome-extension://')) {
+      const urlPath = url.split('/').slice(3).join('/');
+      url = chrome.runtime.getURL(urlPath);
+    } else if (!url.startsWith('http') && !url.startsWith('data:')) {
       url = chrome.runtime.getURL(url.replace(/^\/+/, ''));
     }
 
