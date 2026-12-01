@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Codeforces PC2 Interface",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Replaces Codeforces contest pages with a PC^2-style interface.",
   "permissions": [
     "storage",
