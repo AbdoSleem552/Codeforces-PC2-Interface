@@ -24,11 +24,76 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      - name: Check if version already exists on Firefox Add-ons
+        id: check_version
+        env:
+          AMO_ADDON_ID: ${{ vars.AMO_ADDON_ID }}
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          node - <<'EOF'
+          const crypto = require('node:crypto');
+          const fs = require('node:fs');
+
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const targetVersion = String(manifest.version || '').trim();
+          const addonId = process.env.AMO_ADDON_ID;
+          const issuer = process.env.AMO_API_KEY;
+          const secret = process.env.AMO_API_SECRET;
+
+          function makeJwt() {
+            const now = Math.floor(Date.now() / 1000);
+            const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+            const header = b64({ alg: 'HS256', typ: 'JWT' });
+            const payload = b64({ iss: issuer, jti: crypto.randomUUID(), iat: now, exp: now + 60 });
+            const sig = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+            return `${header}.${payload}.${sig}`;
+          }
+
+          async function run() {
+            let url = `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(addonId)}/versions/?filter=all_with_unlisted`;
+            let exists = false;
+
+            while (url) {
+              const resp = await fetch(url, {
+                headers: {
+                  Authorization: `JWT ${makeJwt()}`,
+                  Accept: 'application/json'
+                }
+              });
+              if (resp.status === 404) break;
+              if (!resp.ok) {
+                const body = await resp.text();
+                throw new Error(`AMO version check failed (${resp.status}): ${body}`);
+              }
+              const data = await resp.json();
+              const results = Array.isArray(data.results) ? data.results : [];
+              if (results.some((v) => String(v.version) === targetVersion)) {
+                exists = true;
+                break;
+              }
+              url = data.next || null;
+            }
+
+            if (exists) {
+              console.log(`::notice::Version ${targetVersion} already exists on Firefox Add-ons; skipping upload.`);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `skip=${exists}\n`);
+          }
+
+          run().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
       - name: Package extension ZIP
+        if: steps.check_version.outputs.skip != 'true'
         run: |
           zip -r extension.zip manifest.json pc2-styles.css options popup sounds src
 
       - name: Upload & Publish to Firefox Add-ons (API v5)
+        if: steps.check_version.outputs.skip != 'true'
         uses: wdzeng/firefox-addon@v1
         with:
           addon-guid: ${{ vars.AMO_ADDON_ID }}
