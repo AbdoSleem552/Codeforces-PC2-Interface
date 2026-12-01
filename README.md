@@ -3,6 +3,8 @@
   <p><strong>Transform your Codeforces dashboard into the classic PC² (Programming Contest Control System) interface.</strong></p>
   
   [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+  [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl)
+  [![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/)
   [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Firefox%20%7C%20Edge%20%7C%20Brave-success)](#how-to-install)
   [![Maintained](https://img.shields.io/badge/Maintained%3F-yes-brightgreen.svg)]()
 </div>
@@ -55,7 +57,13 @@ Bring back the nostalgia of classic competitive programming! This browser extens
 
 ## 🛠️ How to Install
 
-### Chromium-based Browsers (Chrome, Edge, Brave, etc.)
+### Official Stores (Recommended — Automatic Updates)
+- **Chromium Browsers (Chrome, Edge, Brave, Vivaldi, etc.):** [Install from Chrome Web Store](https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl)
+- **Mozilla Firefox:** [Install from Firefox Add-ons (AMO)](https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/)
+
+### Manual Install from Source (Developer Mode)
+
+#### Chromium-based Browsers (Chrome, Edge, Brave, etc.)
 1. **Download** or clone this repository to your local machine.
 2. Navigate to your browser's extensions page:
    - Chrome: `chrome://extensions/`
@@ -66,7 +74,7 @@ Bring back the nostalgia of classic competitive programming! This browser extens
 5. Select the folder containing the `manifest.json` file.
 6. Done! 🎉 Navigate to a Codeforces contest to see it in action.
 
-### Mozilla Firefox
+#### Mozilla Firefox
 1. **Download** or clone this repository to your local machine.
 2. Navigate to `about:debugging#/runtime/this-firefox`.
 3. Click **Load Temporary Add-on...**.
