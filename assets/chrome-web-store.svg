@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="68" viewBox="0 0 256 68" fill="none">
+  <defs>
+    <linearGradient id="bgChrome" x1="0" y1="0" x2="256" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#161b26"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <linearGradient id="borderChrome" x1="0" y1="0" x2="256" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4285F4" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#34A853" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FBBC05" stop-opacity="0.55"/>
+    </linearGradient>
+    <clipPath id="chromeCircle">
+      <circle cx="38" cy="34" r="19"/>
+    </clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="254" height="66" rx="14" fill="url(#bgChrome)" stroke="url(#borderChrome)" stroke-width="1.5"/>
+
+  <!-- Chrome Emblem -->
+  <g clip-path="url(#chromeCircle)">
+    <circle cx="38" cy="34" r="19" fill="#EA4335"/>
+    <path d="M38 24.5 L63 24.5 L63 60.4 L33.73 60.4 L46.23 38.75 L38 34 Z" fill="#FBBC05"/>
+    <path d="M46.23 38.75 L33.73 60.4 L14 60.4 L14 17.1 L17.27 17.1 L29.77 38.75 L38 34 Z" fill="#34A853"/>
+    <circle cx="38" cy="34" r="9.5" fill="#FFFFFF"/>
+    <circle cx="38" cy="34" r="7.5" fill="#4285F4"/>
+  </g>
+
+  <text x="72" y="27" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.1">AVAILABLE IN THE</text>
+  <text x="72" y="48" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" letter-spacing="-0.2">Chrome Web Store</text>
+</svg>

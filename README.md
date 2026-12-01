@@ -1,10 +1,18 @@
 <div align="center">
   <h1>🏆 Codeforces to PC² Emulator</h1>
   <p><strong>Transform your Codeforces dashboard into the classic PC² (Programming Contest Control System) interface.</strong></p>
-  
+
+  <p>
+    <a href="https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl">
+      <img src="assets/chrome-web-store.svg" alt="Available in the Chrome Web Store" height="64" />
+    </a>
+    &nbsp;&nbsp;
+    <a href="https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/">
+      <img src="assets/firefox-addons.svg" alt="Get the Add-on for Firefox" height="64" />
+    </a>
+  </p>
+
   [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-  [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl)
-  [![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/)
   [![Browser](https://img.shields.io/badge/Browser-Chrome%20%7C%20Firefox%20%7C%20Edge%20%7C%20Brave-success)](#how-to-install)
   [![Maintained](https://img.shields.io/badge/Maintained%3F-yes-brightgreen.svg)]()
 </div>
@@ -58,6 +66,17 @@ Bring back the nostalgia of classic competitive programming! This browser extens
 ## 🛠️ How to Install
 
 ### Official Stores (Recommended — Automatic Updates)
+
+<p>
+  <a href="https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl">
+    <img src="assets/chrome-web-store.svg" alt="Install from Chrome Web Store" height="62" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/">
+    <img src="assets/firefox-addons.svg" alt="Install from Firefox Add-ons" height="62" />
+  </a>
+</p>
+
 - **Chromium Browsers (Chrome, Edge, Brave, Vivaldi, etc.):** [Install from Chrome Web Store](https://chromewebstore.google.com/detail/codeforces-pc2-interface/kbkgbegelkodnjdnljaapohacadmnlpl)
 - **Mozilla Firefox:** [Install from Firefox Add-ons (AMO)](https://addons.mozilla.org/en-US/firefox/addon/codeforces-pc2-interface/)
 

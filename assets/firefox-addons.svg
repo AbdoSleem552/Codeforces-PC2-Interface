@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="68" viewBox="0 0 256 68" fill="none">
+  <defs>
+    <linearGradient id="bgFirefox" x1="0" y1="0" x2="256" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1a1426"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <linearGradient id="borderFirefox" x1="0" y1="0" x2="256" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7139" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#9059FF" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="ffGlobe" x1="25" y1="22" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9059FF"/>
+      <stop offset="100%" stop-color="#3B2187"/>
+    </linearGradient>
+    <linearGradient id="ffFlame" x1="20" y1="15" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFEA00"/>
+      <stop offset="45%" stop-color="#FF7139"/>
+      <stop offset="100%" stop-color="#FF298A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="254" height="66" rx="14" fill="url(#bgFirefox)" stroke="url(#borderFirefox)" stroke-width="1.5"/>
+
+  <!-- Firefox-style Emblem -->
+  <circle cx="38" cy="35" r="14.5" fill="url(#ffGlobe)"/>
+  <path d="M53.8 25.2C52.1 21.8 48.9 19.6 45.7 18.8C47.7 20.6 48.7 23.1 48.4 25.4C46.5 22.8 43.2 21.7 40.3 22.7C42.9 24.4 43.9 27.6 42.9 30.3C41.8 33.4 38.4 35.1 35.3 34.1C33.4 33.5 32.1 31.8 31.9 29.8C30.4 31.2 29.7 33.3 30.2 35.4C31.1 39.2 34.8 41.8 38.7 41.4C43.1 40.9 46.7 37.5 47.4 33.1C47.7 31.1 47.4 29.2 46.6 27.6C48.7 30.1 49.4 33.7 48.1 37.1C46.1 42.3 40.6 45.4 35.1 44.5C29.4 43.6 25.1 38.7 25.1 32.8C25.1 28.9 27.1 25.4 30.2 23.3C28.9 22.2 28.4 20.4 29.1 18.7C27.2 19.5 25.6 20.9 24.5 22.7C23.5 20.9 23.5 18.7 24.5 16.9C20.5 19.9 18 24.8 18.2 30.3C18.5 41.1 27.4 49.8 38.2 49.8C49.2 49.8 58 40.9 58 29.9C58 28.2 57.7 26.6 57.2 25C56.2 24.8 54.9 25 53.8 25.2Z" fill="url(#ffFlame)"/>
+
+  <text x="72" y="27" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.1">GET THE ADD-ON FOR</text>
+  <text x="72" y="48" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" letter-spacing="-0.2">Firefox Add-ons</text>
+</svg>
