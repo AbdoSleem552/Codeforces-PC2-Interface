@@ -2,11 +2,6 @@ name: Publish to Firefox Add-ons
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Extension version (e.g. 1.1.1). Leave blank to use manifest.json version.'
-        required: false
-        type: string
   release:
     types: [published]
   push:
@@ -28,25 +23,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
-      - name: Set extension version (if provided)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          python3 - "$INPUT_VERSION" <<'EOF'
-          import json, re, sys
-          version = sys.argv[1].strip().lstrip('vV')
-          if not re.fullmatch(r'(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){0,3}', version) or any(int(p) > 65535 for p in version.split('.')):
-              sys.exit(f"Invalid extension version '{version}'. Use 1-4 dot-separated numbers (0-65535), e.g. 1.1.1.")
-          with open("manifest.json", "r", encoding="utf-8") as f:
-              data = json.load(f)
-          data["version"] = version
-          with open("manifest.json", "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2)
-              f.write("\n")
-          print(f"Updated manifest.json version to {version}")
-          EOF
 
       - name: Package extension ZIP
         run: |
