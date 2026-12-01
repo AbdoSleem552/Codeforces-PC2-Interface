@@ -239,6 +239,180 @@ window.PC2.Main = (function () {
             updateTime();
         }
 
+        function extractSubmitMeta(doc, respText) {
+            const csrfToken = (
+                doc.querySelector('meta[name="X-Csrf-Token"]')?.content ||
+                doc.querySelector('input[name="csrf_token"]')?.value ||
+                ''
+            ).trim();
+            const ftaa = (doc.querySelector('input[name="ftaa"]')?.value || '').trim();
+            const bfaa = (doc.querySelector('input[name="bfaa"]')?.value || '').trim();
+
+            const widgetEl = doc.querySelector('.cf-turnstile[data-sitekey], [data-sitekey]');
+            let sitekey = widgetEl?.getAttribute('data-sitekey') || '';
+            let action = widgetEl?.getAttribute('data-action') || '';
+            let cData = widgetEl?.getAttribute('data-cdata') || '';
+
+            if (!sitekey) {
+                const skMatch = respText.match(/(?:data-sitekey\s*=\s*|['"]?sitekey['"]?\s*:\s*|turnstileSitekey\s*=\s*)['"]([0-9A-Za-z_-]{10,})['"]/);
+                if (skMatch) sitekey = skMatch[1];
+            }
+            if (!action) {
+                const actMatch = respText.match(/turnstile\.render[\s\S]{0,400}?['"]?action['"]?\s*:\s*['"]([0-9A-Za-z_-]+)['"]/);
+                if (actMatch) action = actMatch[1];
+            }
+            if (!cData) {
+                const cdataMatch = respText.match(/turnstile\.render[\s\S]{0,400}?['"]?cData['"]?\s*:\s*['"]([^'"]+)['"]/);
+                if (cdataMatch) cData = cdataMatch[1];
+            }
+
+            const errors = Array.from(doc.querySelectorAll('.error, .for__turnstileToken'))
+                .map(el => el.textContent.trim())
+                .filter(Boolean);
+            const errorMessage = errors[0] || '';
+
+            const isWafChallenge = !!(
+                doc.querySelector('#challenge-form, .cf-browser-verification') ||
+                /_cf_chl_opt|\/cdn-cgi\/challenge-platform\/|<title>\s*Just a moment/i.test(respText)
+            );
+            const isTurnstileMentioned = !!(
+                sitekey ||
+                doc.querySelector('input[name="turnstileToken"], input[name="cf-turnstile-response"], .cf-turnstile') ||
+                /challenges\.cloudflare\.com\/turnstile|for__turnstileToken/i.test(respText) ||
+                /captcha|turnstile|robot|human|anti-bot|verif/i.test(errorMessage)
+            );
+
+            return {
+                csrfToken,
+                ftaa,
+                bfaa,
+                sitekey,
+                action,
+                cData,
+                hasCfResponseInput: !!doc.querySelector('input[name="cf-turnstile-response"]'),
+                errorMessage,
+                isWafChallenge,
+                isTurnstileMentioned,
+                isLoginPage: !isWafChallenge && !!doc.querySelector('form[action*="/enter"], #enterForm'),
+                isStatusPage: !!doc.querySelector('table.status-frame-datatable')
+            };
+        }
+
+        async function fetchChallengeMeta(origin, problemLetter) {
+            const candidateUrls = [
+                `${origin}${State.contestPath}/problem/${problemLetter}`,
+                `${origin}${State.contestPath}/submit`
+            ];
+            for (const url of candidateUrls) {
+                try {
+                    const resp = await fetch(url, { credentials: 'include' });
+                    const txt = await resp.text();
+                    const doc = new DOMParser().parseFromString(txt, 'text/html');
+                    const meta = extractSubmitMeta(doc, txt);
+                    if (meta.csrfToken) State.csrfToken = meta.csrfToken;
+                    if (meta.ftaa) State.ftaa = meta.ftaa;
+                    if (meta.bfaa) State.bfaa = meta.bfaa;
+                    if (meta.sitekey || meta.isWafChallenge) return meta;
+                } catch (_) { }
+            }
+            return null;
+        }
+
+        async function postSolutionWithVerification({ origin, problemLetter, programTypeId, langText, sourceFile, btn }) {
+            let turnstileToken = '';
+            let includeCfResponse = false;
+            const maxAttempts = 4;
+
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                const fd = new FormData();
+                fd.append('csrf_token', State.csrfToken);
+                fd.append('ftaa', State.ftaa);
+                fd.append('bfaa', State.bfaa);
+                fd.append('turnstileToken', turnstileToken);
+                if (includeCfResponse && turnstileToken) {
+                    fd.append('cf-turnstile-response', turnstileToken);
+                }
+                fd.append('action', 'submitSolutionFormSubmitted');
+                fd.append('submittedProblemIndex', problemLetter);
+                fd.append('programTypeId', programTypeId);
+                fd.append('source', '');
+                fd.append('sourceFile', sourceFile);
+
+                const adcd1e = 'caf4f' + Math.random().toString(36).substr(2, 9);
+                const submitResp = await fetch(
+                    `${origin}${State.contestPath}/problem/${problemLetter}` +
+                    `?csrf_token=${State.csrfToken}&adcd1e=${adcd1e}`,
+                    { method: 'POST', body: fd, credentials: 'include', redirect: 'manual' }
+                );
+
+                // Standard Codeforces submit success returns HTTP 302 -> opaqueredirect
+                if (submitResp.type === 'opaqueredirect') {
+                    return;
+                }
+
+                const respText = await submitResp.text();
+                const doc = new DOMParser().parseFromString(respText, 'text/html');
+                let meta = extractSubmitMeta(doc, respText);
+
+                if (meta.csrfToken) State.csrfToken = meta.csrfToken;
+                if (meta.ftaa) State.ftaa = meta.ftaa;
+                if (meta.bfaa) State.bfaa = meta.bfaa;
+
+                if (meta.isStatusPage || (submitResp.redirected && submitResp.url.includes('/my'))) {
+                    return;
+                }
+                if (meta.isLoginPage) {
+                    throw new Error('Session expired — please log in to Codeforces again.');
+                }
+
+                const isCfMitigated = (submitResp.headers.get('cf-mitigated') || '').toLowerCase() === 'challenge';
+                const isCfBlockStatus = submitResp.status === 403 || submitResp.status === 503 || submitResp.status === 429;
+                const needsVerification = isCfMitigated || meta.isWafChallenge || meta.isTurnstileMentioned ||
+                    (isCfBlockStatus && !meta.errorMessage);
+
+                if (!needsVerification) {
+                    if (!submitResp.ok) {
+                        throw new Error('Server returned status ' + submitResp.status);
+                    }
+                    throw new Error(meta.errorMessage || 'Submission rejected by Codeforces.');
+                }
+
+                if (attempt >= maxAttempts - 1) {
+                    throw new Error('Cloudflare verification failed after multiple attempts.');
+                }
+
+                if (!meta.sitekey && !isCfMitigated && !meta.isWafChallenge) {
+                    const getMeta = await fetchChallengeMeta(origin, problemLetter);
+                    if (getMeta) {
+                        meta = { ...meta, ...getMeta, csrfToken: getMeta.csrfToken || meta.csrfToken };
+                    }
+                }
+
+                btn.textContent = 'Verifying...';
+                const verification = await UI.showCaptchaDialog({
+                    problem: problemLetter,
+                    language: langText,
+                    filename: sourceFile.name,
+                    sitekey: meta.isWafChallenge || isCfMitigated ? '' : meta.sitekey,
+                    action: meta.action,
+                    cData: meta.cData,
+                    verifyUrl: `${origin}${State.contestPath}/problem/${problemLetter}`
+                });
+
+                btn.textContent = 'Submitting...';
+                if (verification.csrfToken) {
+                    State.csrfToken = verification.csrfToken;
+                }
+                if (verification.type === 'token') {
+                    turnstileToken = verification.token;
+                    includeCfResponse = meta.hasCfResponseInput;
+                } else {
+                    turnstileToken = verification.token || '';
+                    includeCfResponse = meta.hasCfResponseInput && !!turnstileToken;
+                }
+            }
+        }
+
         document.getElementById('submit-btn').addEventListener('click', () => {
             const problemLetter = document.getElementById('problem-select').value;
             const programTypeId = document.getElementById('language-select').value;
@@ -252,7 +426,9 @@ window.PC2.Main = (function () {
             if (!State.contestPath) { UI.showToast('Contest path not found.'); return; }
             if (!State.csrfToken) { UI.showToast('CSRF token not found — try reloading.'); return; }
 
-            const filename = fileInput.files[0].name;
+            const sourceFile = fileInput.files[0];
+            const filename = sourceFile.name;
+            const origin = window.location.origin;
 
             UI.showConfirmDialog({
                 problem: problemLetter,
@@ -264,35 +440,21 @@ window.PC2.Main = (function () {
                     btn.textContent = 'Submitting...';
 
                     try {
-                        const fd = new FormData();
-                        fd.append('csrf_token', State.csrfToken);
-                        fd.append('ftaa', State.ftaa);
-                        fd.append('bfaa', State.bfaa);
-                        fd.append('turnstileToken', '');
-                        fd.append('action', 'submitSolutionFormSubmitted');
-                        fd.append('submittedProblemIndex', problemLetter);
-                        fd.append('programTypeId', programTypeId);
-                        fd.append('source', '');
-                        fd.append('sourceFile', fileInput.files[0]);
-
-                        const adcd1e = 'caf4f' + Math.random().toString(36).substr(2, 9);
-
-                        const submitResp = await fetch(
-                            `https://codeforces.com${State.contestPath}/problem/${problemLetter}` +
-                            `?csrf_token=${State.csrfToken}&adcd1e=${adcd1e}`,
-                            { method: 'POST', body: fd, credentials: 'include', redirect: 'manual' }
-                        );
-
-                        if (submitResp.type !== 'opaqueredirect' && !submitResp.ok && submitResp.status !== 0) {
-                            throw new Error('Server returned status ' + submitResp.status);
-                        }
+                        await postSolutionWithVerification({
+                            origin,
+                            problemLetter,
+                            programTypeId,
+                            langText,
+                            sourceFile,
+                            btn
+                        });
 
                         await new Promise(r => setTimeout(r, 900));
 
                         let runId = '—';
                         try {
                             const myHtml = await fetch(
-                                `https://codeforces.com${State.contestPath}/my`,
+                                `${origin}${State.contestPath}/my`,
                                 { credentials: 'include' }
                             ).then(r => r.text());
 
@@ -306,7 +468,11 @@ window.PC2.Main = (function () {
                         API.pollVerdict(runId, problemLetter, langText);
 
                     } catch (err) {
-                        UI.showToast('Submission error: ' + (err.message || 'Unknown'));
+                        if (err && err.cancelled) {
+                            UI.showToast('Submission verification cancelled.');
+                        } else {
+                            UI.showToast('Submission error: ' + (err.message || 'Unknown'));
+                        }
                     } finally {
                         btn.disabled = false;
                         btn.textContent = 'Submit';

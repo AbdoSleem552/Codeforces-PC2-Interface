@@ -586,6 +586,398 @@ window.PC2.UI = (function () {
     } catch (e) {}
   }
 
+  let _turnstileLoadPromise = null;
+
+  function loadTurnstileApi() {
+    if (window.turnstile && typeof window.turnstile.render === 'function') {
+      return Promise.resolve(window.turnstile);
+    }
+    if (_turnstileLoadPromise) return _turnstileLoadPromise;
+
+    _turnstileLoadPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      let pollTimer = null;
+      const timeoutTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        clearInterval(pollTimer);
+        _turnstileLoadPromise = null;
+        reject(new Error('Cloudflare Turnstile timed out while loading.'));
+      }, 12000);
+
+      function finishIfReady() {
+        if (settled) return true;
+        if (window.turnstile && typeof window.turnstile.render === 'function') {
+          settled = true;
+          clearTimeout(timeoutTimer);
+          clearInterval(pollTimer);
+          resolve(window.turnstile);
+          return true;
+        }
+        return false;
+      }
+
+      window.__pc2TurnstileOnLoad = () => {
+        finishIfReady();
+      };
+
+      const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile/"]');
+      if (existing) {
+        pollTimer = setInterval(finishIfReady, 50);
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__pc2TurnstileOnLoad';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (!finishIfReady()) {
+          pollTimer = setInterval(finishIfReady, 50);
+        }
+      };
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutTimer);
+        clearInterval(pollTimer);
+        _turnstileLoadPromise = null;
+        reject(new Error('Could not load Cloudflare Turnstile script.'));
+      };
+      document.head.appendChild(script);
+    });
+
+    return _turnstileLoadPromise;
+  }
+
+  function showCaptchaDialog({ problem, language, filename, sitekey, action, cData, verifyUrl }) {
+    document.getElementById('pc2-captcha-overlay')?.remove();
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let widgetId = null;
+      let popupWin = null;
+      let popupPoll = null;
+
+      const overlay = document.createElement('div');
+      overlay.id = 'pc2-captcha-overlay';
+      overlay.className = 'pc2-captcha-overlay';
+
+      const modal = document.createElement('div');
+      modal.id = 'pc2-captcha-modal';
+      modal.className = 'pc2-captcha-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+
+      const header = document.createElement('div');
+      header.className = 'pc2-captcha-header';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'pc2-captcha-title-wrap';
+
+      const badge = document.createElement('div');
+      badge.className = 'pc2-captcha-badge';
+      badge.textContent = '🛡️';
+
+      const titleBlock = document.createElement('div');
+      titleBlock.style.minWidth = '0';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'pc2-captcha-title';
+      titleEl.textContent = 'Human Verification Required';
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'pc2-captcha-meta';
+      metaEl.textContent = `Problem ${problem} · ${language}${filename ? ' · ' + filename : ''}`;
+
+      titleBlock.appendChild(titleEl);
+      titleBlock.appendChild(metaEl);
+      titleWrap.appendChild(badge);
+      titleWrap.appendChild(titleBlock);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'pc2-captcha-close';
+      closeBtn.title = 'Cancel submission';
+      closeBtn.textContent = '×';
+
+      header.appendChild(titleWrap);
+      header.appendChild(closeBtn);
+
+      const body = document.createElement('div');
+      body.className = 'pc2-captcha-body';
+
+      const descEl = document.createElement('div');
+      descEl.className = 'pc2-captcha-desc';
+      descEl.textContent = 'Codeforces requires a Cloudflare security check before accepting your submission.';
+
+      const statusEl = document.createElement('div');
+      statusEl.className = 'pc2-captcha-status';
+      const statusDot = document.createElement('span');
+      statusDot.className = 'pc2-captcha-dot';
+      const statusText = document.createElement('span');
+      statusEl.appendChild(statusDot);
+      statusEl.appendChild(statusText);
+
+      function setStatus(text, tone) {
+        statusEl.className = 'pc2-captcha-status' + (tone ? ' ' + tone : '');
+        statusText.textContent = text;
+      }
+
+      const widgetWrap = document.createElement('div');
+      widgetWrap.className = 'pc2-captcha-widget-wrap';
+      widgetWrap.id = 'pc2-turnstile-container';
+
+      const windowBox = document.createElement('div');
+      windowBox.className = 'pc2-captcha-window-box';
+
+      const windowHint = document.createElement('div');
+      windowHint.className = 'pc2-captcha-desc';
+      windowHint.textContent = 'Complete the Cloudflare check in the Codeforces popup window, and your solution will be submitted automatically.';
+
+      const openWinBtn = document.createElement('button');
+      openWinBtn.type = 'button';
+      openWinBtn.className = 'pc2-captcha-btn pc2-captcha-btn-primary';
+      openWinBtn.textContent = 'Open Cloudflare Verification';
+
+      const retrySubmitBtn = document.createElement('button');
+      retrySubmitBtn.type = 'button';
+      retrySubmitBtn.className = 'pc2-captcha-btn pc2-captcha-btn-success';
+      retrySubmitBtn.textContent = 'I Passed Verification — Submit Now';
+      retrySubmitBtn.style.display = 'none';
+
+      windowBox.appendChild(windowHint);
+      windowBox.appendChild(openWinBtn);
+      windowBox.appendChild(retrySubmitBtn);
+
+      body.appendChild(descEl);
+      body.appendChild(statusEl);
+      body.appendChild(widgetWrap);
+      body.appendChild(windowBox);
+
+      const footer = document.createElement('div');
+      footer.className = 'pc2-captcha-footer';
+
+      const switchToWindowBtn = document.createElement('button');
+      switchToWindowBtn.type = 'button';
+      switchToWindowBtn.className = 'pc2-captcha-link';
+      switchToWindowBtn.textContent = 'Verify in Codeforces window instead';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'pc2-captcha-btn pc2-captcha-btn-ghost';
+      cancelBtn.textContent = 'Cancel';
+
+      footer.appendChild(switchToWindowBtn);
+      footer.appendChild(cancelBtn);
+
+      modal.appendChild(header);
+      modal.appendChild(body);
+      modal.appendChild(footer);
+      overlay.appendChild(modal);
+      document.body.appendChild(overlay);
+
+      function cleanup() {
+        document.removeEventListener('keydown', onKeyDown);
+        clearInterval(popupPoll);
+        popupPoll = null;
+        if (widgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+          try { window.turnstile.remove(widgetId); } catch (_) { }
+          widgetId = null;
+        }
+        if (popupWin && !popupWin.closed) {
+          try { popupWin.close(); } catch (_) { }
+        }
+        overlay.remove();
+      }
+
+      function settleResolve(result) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(result);
+      }
+
+      function settleCancel() {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const err = new Error('Submission verification cancelled.');
+        err.cancelled = true;
+        reject(err);
+      }
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          settleCancel();
+        }
+      }
+      document.addEventListener('keydown', onKeyDown);
+      closeBtn.addEventListener('click', settleCancel);
+      cancelBtn.addEventListener('click', settleCancel);
+
+      function inspectPopupState() {
+        if (!popupWin) return;
+        if (popupWin.closed) {
+          clearInterval(popupPoll);
+          popupPoll = null;
+          setStatus('Verification window closed — click below to retry submission.', 'warn');
+          return;
+        }
+
+        try {
+          const pDoc = popupWin.document;
+          if (!pDoc || pDoc.readyState !== 'complete') return;
+
+          const title = pDoc.title || '';
+          const hasChallenge = !!(
+            pDoc.querySelector('#challenge-form, .cf-browser-verification') ||
+            /Just a moment/i.test(title)
+          );
+          if (hasChallenge) return;
+
+          const tokenInput = pDoc.querySelector('input[name="turnstileToken"], input[name="cf-turnstile-response"]');
+          const widgetInPopup = pDoc.querySelector(
+            '.cf-turnstile, [data-sitekey], script[src*="challenges.cloudflare.com/turnstile"], iframe[src*="challenges.cloudflare.com"]'
+          );
+          const freshCsrf = (
+            pDoc.querySelector('meta[name="X-Csrf-Token"]')?.content ||
+            pDoc.querySelector('input[name="csrf_token"]')?.value ||
+            ''
+          );
+
+          if (tokenInput && tokenInput.value) {
+            setStatus('Verification passed! Submitting your solution...', 'ok');
+            settleResolve({ type: 'verified', token: tokenInput.value, csrfToken: freshCsrf });
+            return;
+          }
+
+          // If the popup page itself has an unsolved Turnstile widget, wait for the user to solve it
+          if (widgetInPopup) {
+            setStatus('Complete the verification box in the popup window...', '');
+            return;
+          }
+
+          // Full-page Cloudflare WAF challenge cleared and returned to Codeforces
+          if (pDoc.body && pDoc.body.children.length > 0) {
+            setStatus('Verification passed! Submitting your solution...', 'ok');
+            settleResolve({ type: 'verified', csrfToken: freshCsrf });
+          }
+        } catch (_) {
+          // Cross-origin transition while Cloudflare redirects; wait for next tick
+        }
+      }
+
+      function openVerificationWindow() {
+        const w = 540;
+        const h = 660;
+        const left = Math.max(0, Math.round((window.screenX || 0) + (window.outerWidth - w) / 2));
+        const top = Math.max(0, Math.round((window.screenY || 0) + (window.outerHeight - h) / 2));
+        const target = verifyUrl || window.location.href;
+
+        popupWin = window.open(
+          target,
+          'pc2_cf_verify',
+          `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
+        );
+
+        if (!popupWin) {
+          setStatus('Popup was blocked — allow popups for Codeforces and click again.', 'error');
+          return;
+        }
+
+        retrySubmitBtn.style.display = 'inline-flex';
+        setStatus('Waiting for Cloudflare verification in the popup window...', '');
+        clearInterval(popupPoll);
+        popupPoll = setInterval(inspectPopupState, 500);
+      }
+
+      openWinBtn.addEventListener('click', openVerificationWindow);
+      retrySubmitBtn.addEventListener('click', () => {
+        let token = '';
+        let freshCsrf = '';
+        try {
+          if (popupWin && !popupWin.closed && popupWin.document) {
+            token = popupWin.document.querySelector('input[name="turnstileToken"], input[name="cf-turnstile-response"]')?.value || '';
+            freshCsrf = (
+              popupWin.document.querySelector('meta[name="X-Csrf-Token"]')?.content ||
+              popupWin.document.querySelector('input[name="csrf_token"]')?.value ||
+              ''
+            );
+          }
+        } catch (_) { }
+        settleResolve({ type: 'verified', token, csrfToken: freshCsrf });
+      });
+
+      function activateWindowMode(message, tone) {
+        widgetWrap.style.display = 'none';
+        windowBox.style.display = 'flex';
+        switchToWindowBtn.style.visibility = 'hidden';
+        if (widgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+          try { window.turnstile.remove(widgetId); } catch (_) { }
+          widgetId = null;
+        }
+        setStatus(message, tone || '');
+      }
+
+      switchToWindowBtn.addEventListener('click', () => {
+        activateWindowMode('Open the Codeforces window below to complete verification.', '');
+        openVerificationWindow();
+      });
+
+      if (!sitekey) {
+        activateWindowMode('Click below to complete Cloudflare browser verification.', '');
+        return;
+      }
+
+      windowBox.style.display = 'none';
+      setStatus('Loading Cloudflare verification widget...', '');
+
+      loadTurnstileApi()
+        .then((turnstile) => {
+          if (settled || widgetWrap.style.display === 'none') return;
+
+          const renderOpts = {
+            sitekey,
+            theme: 'dark',
+            callback: (token) => {
+              setStatus('Verification passed! Submitting your solution...', 'ok');
+              setTimeout(() => {
+                settleResolve({ type: 'token', token });
+              }, 350);
+            },
+            'error-callback': (code) => {
+              activateWindowMode(
+                `Inline widget failed (${code || 'error'}). Verify in the Codeforces window instead.`,
+                'error'
+              );
+              return true;
+            },
+            'expired-callback': () => {
+              setStatus('Verification expired — please verify again.', 'warn');
+              if (widgetId !== null && typeof turnstile.reset === 'function') {
+                try { turnstile.reset(widgetId); } catch (_) { }
+              }
+            }
+          };
+
+          if (action) renderOpts.action = action;
+          if (cData) renderOpts.cData = cData;
+
+          setStatus('Complete the check below — your solution will submit automatically.', '');
+          widgetId = turnstile.render(widgetWrap, renderOpts);
+        })
+        .catch((err) => {
+          if (settled) return;
+          activateWindowMode(
+            (err && err.message ? err.message + ' ' : '') + 'Verify in the Codeforces window instead.',
+            'error'
+          );
+        });
+    });
+  }
+
   return {
     injectStyles,
     buildBody,
@@ -594,6 +986,7 @@ window.PC2.UI = (function () {
     showVerdictDialog,
     playSoundForEvent,
     showConfirmDialog,
-    showLoginOverlay
+    showLoginOverlay,
+    showCaptchaDialog
   };
 })();

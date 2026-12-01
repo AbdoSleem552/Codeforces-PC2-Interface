@@ -1,0 +1,52 @@
+name: Publish to Chrome Web Store
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: cws-publish-${{ vars.CWS_EXTENSION_ID }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package extension ZIP
+        run: |
+          zip -r extension.zip manifest.json pc2-styles.css options popup sounds src
+
+      - name: Authenticate with Google Cloud (OIDC)
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CWS_WIF_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+
+      - name: Upload & Publish to Chrome Web Store (API v2)
+        uses: hamzahamidi/publish-to-chrome-web-store@v1
+        with:
+          access-token: ${{ steps.auth.outputs.access_token }}
+          publisher-id: ${{ vars.CWS_PUBLISHER_ID }}
+          item-id: ${{ vars.CWS_EXTENSION_ID }}
+          zip: extension.zip
